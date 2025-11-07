@@ -15,20 +15,14 @@ const visionClient = new vision.ImageAnnotatorClient();
 
 // Helper: Gemini diff (Vertex AI) - gera relatório JSON estruturado APENAS com Gemini
 // Prompt especializado para análise de progresso de obras
-async function geminiDiff({ projectId, location, model, baseImageBuffer, comparedImageBuffer, pontoObra, etapaObra, temperature = 0.2 }) {
-  // Lista de modelos para tentar (fallback)
+async function geminiDiff({ projectId, location, model, baseImageBuffer, comparedImageBuffer, pontoObra, etapaObra, temperature = 0.4 }) {
+  // Lista de modelos para tentar (fallback) - PRIORIZAR PRO (melhor análise)
+  // Baseado na lista de modelos disponíveis: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash-001
   const modelNames = [
     model,
-    'gemini-2.5-flash-preview-09-2025',
-    'gemini-2.5-flash',
-    'gemini-2.0-flash-exp',
-    'gemini-1.5-flash-002',
-    'gemini-1.5-flash-001',
-    'gemini-1.5-flash',
-    'gemini-1.5-pro-002',
-    'gemini-1.5-pro-001',
-    'gemini-1.5-pro',
-    'gemini-pro',
+    'gemini-2.5-pro',          // Pro primeiro (MELHOR ANÁLISE - prioridade)
+    'gemini-2.5-flash',        // Flash como fallback (se Pro falhar)
+    'gemini-2.0-flash-001',    // Flash versão 001 (alternativa)
   ].filter(Boolean);
   
   // Prompt especializado para análise de obras
@@ -58,13 +52,16 @@ INSTRUÇÕES DETALHADAS:
    - Exemplos: pilares, vigas, lajes, paredes, portas, janelas, revestimentos, instalações elétricas/hidráulicas, telhado, cobertura
    - Element: nome técnico do elemento (ex: "Pilar P-05", "Viga V-12", "Revestimento cerâmico", "Telhado")
    - Description: descrição detalhada do que está faltando e onde deveria estar
-   - Position: coordenadas aproximadas onde o elemento deveria estar na imagem real (em porcentagem 0-100):
-     - x: posição horizontal (0 = esquerda, 100 = direita)
-     - y: posição vertical (0 = topo, 100 = base)
-     - width: largura aproximada em % da imagem
-     - height: altura aproximada em % da imagem
-   - Type: tipo do elemento ("structural" = estrutural, "finishing" = acabamento, "installation" = instalação, "roof" = telhado, "wall" = parede, "column" = pilar, "beam" = viga, "door" = porta, "window" = janela)
-   - Confidence: 0.0 a 1.0 baseado na certeza da identificação
+   - Position: coordenadas PRECISAS onde o elemento deveria estar na imagem real (em porcentagem 0-100):
+     - IMPORTANTE: Analise cuidadosamente a posição relativa do elemento na imagem ideal e projete onde ele deveria aparecer na imagem real
+     - Use referências visuais (outros elementos, bordas da imagem, estruturas visíveis) para calcular a posição exata
+     - x: posição horizontal do CENTRO do elemento (0 = esquerda, 100 = direita)
+     - y: posição vertical do CENTRO do elemento (0 = topo, 100 = base)
+     - width: largura aproximada em % da imagem (considere o tamanho relativo do elemento)
+     - height: altura aproximada em % da imagem (considere o tamanho relativo do elemento)
+     - Seja PRECISO: pequenos erros de posicionamento afetam a visualização da sobreposição
+   - Type: tipo do elemento ("structural" = estrutural, "finishing" = acabamento, "installation" = instalação, "roof" = telhado, "wall" = parede, "column" = pilar, "beam" = viga, "door" = porta, "window" = janela, "railing" = guarda-corpo/corrimão)
+   - Confidence: 0.0 a 1.0 baseado na certeza da identificação e precisão do posicionamento
 
 4. DISCREPÂNCIAS (discrepancies):
    - Compare dimensões, posicionamento, alinhamento, qualidade entre ideal e real
@@ -120,7 +117,7 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
         "width": number (0-100),
         "height": number (0-100)
       },
-      "type": "structural|finishing|installation|roof|wall|column|beam|door|window",
+      "type": "structural|finishing|installation|roof|wall|column|beam|door|window|railing",
       "confidence": number
     }
   ],
@@ -163,11 +160,24 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
         }
       ];
       console.log('📤 Enviando requisição para Gemini...');
-      const result = await generativeModel.generateContent({ contents: input, generationConfig: { temperature } });
-      console.log('✅ Resposta do Gemini recebida com modelo:', modelName);
-      const parts = result?.response?.candidates?.[0]?.content?.parts || [];
-      let text = parts.map(p => p.text).filter(Boolean).join('\n') || '{}';
-      console.log('📝 Texto retornado pelo Gemini (primeiros 500 chars):', text.substring(0, 500));
+      const startTime = Date.now();
+      // Timeout MUITO ALTO para Pro: 480s (8 minutos) para identificar se é demora
+      // Flash: 120s (2 minutos)
+      const timeoutMs = modelName.includes('flash') ? 120000 : 480000;
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error(`Timeout após ${timeoutMs/1000}s na requisição do modelo ${modelName}`)), timeoutMs)
+      );
+      
+      try {
+        const result = await Promise.race([
+          generativeModel.generateContent({ contents: input, generationConfig: { temperature } }),
+          timeoutPromise
+        ]);
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+        console.log(`✅ Resposta do Gemini recebida com modelo ${modelName} em ${elapsed}s`);
+        const parts = result?.response?.candidates?.[0]?.content?.parts || [];
+        let text = parts.map(p => p.text).filter(Boolean).join('\n') || '{}';
+        console.log('📝 Texto retornado pelo Gemini (primeiros 500 chars):', text.substring(0, 500));
       
       // Remover marcadores de código markdown se presentes (```json ... ```)
       text = text.trim();
@@ -179,19 +189,32 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
         text = text.trim();
       }
       
-      try {
-        const parsed = JSON.parse(text);
-        console.log('✅ JSON parseado com sucesso. Chaves:', Object.keys(parsed));
-        return parsed;
-      } catch (parseError) {
-        console.error('❌ Erro ao fazer parse do JSON do Gemini:', parseError?.message);
-        console.error('❌ Texto completo (primeiros 2000 chars):', text.substring(0, 2000));
-        return { error: 'Erro ao parsear resposta do Gemini', rawText: text.substring(0, 1000) };
+        try {
+          const parsed = JSON.parse(text);
+          console.log('✅ JSON parseado com sucesso. Chaves:', Object.keys(parsed));
+          return parsed;
+        } catch (parseError) {
+          console.error('❌ Erro ao fazer parse do JSON do Gemini:', parseError?.message);
+          console.error('❌ Texto completo (primeiros 2000 chars):', text.substring(0, 2000));
+          return { error: 'Erro ao parsear resposta do Gemini', rawText: text.substring(0, 1000) };
+        }
+      } catch (raceError) {
+        // Se for timeout do Promise.race, relança para ser tratado no catch externo
+        throw raceError;
       }
     } catch (e) {
       // Se for erro 404 (modelo não encontrado), tenta o próximo
       if (e?.code === 404 || e?.status === 404 || e?.message?.includes('404') || e?.message?.includes('not found')) {
         console.warn(`⚠️ Modelo ${modelName} não encontrado, tentando próximo...`);
+        continue; // Tenta próximo modelo
+      }
+      // Se for timeout, tenta próximo modelo rapidamente
+      if (e?.message?.includes('Timeout') || e?.message?.includes('timeout')) {
+        console.warn(`⚠️ Timeout com modelo ${modelName}, tentando próximo...`);
+        if (modelName === modelNames[modelNames.length - 1]) {
+          console.error('❌ Todos os modelos falharam por timeout');
+          return { error: 'Timeout ao processar com todos os modelos', code: 'timeout' };
+        }
         continue; // Tenta próximo modelo
       }
       // Se for outro erro, loga e tenta próximo também
@@ -224,8 +247,8 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
 exports.compareImages = functions
   .region('us-central1')
   .runWith({
-    timeoutSeconds: 120,
-    memory: '512MB'
+    timeoutSeconds: 540,  // 9 minutos - máximo para funções callable (modelos Pro podem demorar)
+    memory: '1GB'  // Aumentado para 1GB para processar imagens grandes
   })
   .https
   .onCall(async (data, context) => {
@@ -726,12 +749,12 @@ exports.compareImages = functions
           geminiReport = await geminiDiff({
             projectId: process.env.GCLOUD_PROJECT || projectId,
             location: g.location || 'us-central1',
-            model: g.model || 'gemini-2.5-flash-preview-09-2025',
+            model: g.model || 'gemini-2.5-pro',  // Pro primeiro (melhor análise, com timeout alto para debug)
             baseImageBuffer,
             comparedImageBuffer,
             pontoObra: pontoObra || 'Ponto da Obra',
             etapaObra: etapaObra || 'Etapa da Obra',
-            temperature: typeof g.temperature === 'number' ? g.temperature : 0.2,
+            temperature: typeof g.temperature === 'number' ? g.temperature : 0.4,  // Temperatura 0.4 para melhor análise
           });
           if (geminiReport && !geminiReport.error) {
             console.log('✅ Relatório Gemini gerado com sucesso');

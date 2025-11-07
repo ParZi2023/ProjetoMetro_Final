@@ -48,7 +48,7 @@ class CloudFunctionsService {
       // Chamar função callable
       final callable = functions.httpsCallable(_compareImagesFunction);
       final result = await callable.call(requestData).timeout(
-        const Duration(seconds: 120), // Timeout aumentado para 120 segundos (IA pode demorar)
+        const Duration(seconds: 540), // 9 minutos - máximo para funções callable (modelos Pro podem demorar)
       );
 
       print('✅ Resposta recebida: ${result.data}');

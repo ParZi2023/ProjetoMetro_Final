@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../utils/app_theme.dart';
@@ -152,11 +153,12 @@ class _AnnotationPainter extends CustomPainter {
     final width = (position['width'] as num? ?? 20).toDouble() / 100 * size.width;
     final height = (position['height'] as num? ?? 20).toDouble() / 100 * size.height;
 
-    // Cor baseada no tipo de elemento
-    final color = _getElementColor(type);
+    // Detectar tipo melhorado (verifica também no nome do elemento)
+    final detectedType = _detectElementType(element, type);
+    final color = _getElementColor(detectedType);
     
-    // Desenhar forma baseada no tipo
-    switch (type) {
+    // Desenhar forma baseada no tipo detectado
+    switch (detectedType) {
       case 'roof':
         _drawRoof(canvas, size, x, y, width, height, color, element);
         break;
@@ -175,9 +177,61 @@ class _AnnotationPainter extends CustomPainter {
       case 'window':
         _drawWindow(canvas, size, x, y, width, height, color, element);
         break;
+      case 'railing':
+        _drawRailing(canvas, size, x, y, width, height, color, element);
+        break;
       default:
         _drawGenericElement(canvas, size, x, y, width, height, color, element);
     }
+  }
+
+  // Detectar tipo de elemento baseado no nome e tipo fornecido
+  String _detectElementType(String element, String type) {
+    final elementLower = element.toLowerCase();
+    
+    // Detectar guarda-corpos/railings
+    if (elementLower.contains('guarda') || 
+        elementLower.contains('corpo') || 
+        elementLower.contains('corrimão') ||
+        elementLower.contains('railing') ||
+        elementLower.contains('balustrade')) {
+      return 'railing';
+    }
+    
+    // Detectar outros elementos comuns
+    if (elementLower.contains('telhado') || elementLower.contains('cobertura') || elementLower.contains('roof')) {
+      return 'roof';
+    }
+    if (elementLower.contains('pilar') || elementLower.contains('coluna') || elementLower.contains('column')) {
+      return 'column';
+    }
+    if (elementLower.contains('viga') || elementLower.contains('beam')) {
+      return 'beam';
+    }
+    if (elementLower.contains('porta') || elementLower.contains('door')) {
+      return 'door';
+    }
+    if (elementLower.contains('janela') || elementLower.contains('window')) {
+      return 'window';
+    }
+    if (elementLower.contains('parede') || elementLower.contains('wall')) {
+      return 'wall';
+    }
+    
+    // Se o tipo fornecido for válido, usar ele
+    if (type.isNotEmpty && type != 'structural' && type != 'finishing' && type != 'installation') {
+      return type;
+    }
+    
+    // Fallback baseado no tipo genérico
+    if (type == 'finishing') {
+      return 'finishing';
+    }
+    if (type == 'installation') {
+      return 'installation';
+    }
+    
+    return 'structural';
   }
 
   void _drawRoof(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -249,8 +303,8 @@ class _AnnotationPainter extends CustomPainter {
       );
     }
     
-    // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    // Label fora da área sobreposta
+    _drawLabel(canvas, x + width / 2, y - 20, label, color);
   }
 
   void _drawColumn(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -271,8 +325,8 @@ class _AnnotationPainter extends CustomPainter {
       ..strokeWidth = 3;
     canvas.drawRRect(rect, borderPaint);
     
-    // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    // Label fora da área sobreposta
+    _drawLabel(canvas, x + width / 2, y - 20, label, color);
   }
 
   void _drawBeam(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -293,8 +347,8 @@ class _AnnotationPainter extends CustomPainter {
       ..strokeWidth = 3;
     canvas.drawRRect(rect, borderPaint);
     
-    // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    // Label fora da área sobreposta
+    _drawLabel(canvas, x + width / 2, y - 20, label, color);
   }
 
   void _drawDoor(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -321,8 +375,8 @@ class _AnnotationPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(x + width - 10, y + height / 2), 4, handlePaint);
     
-    // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    // Label fora da área sobreposta
+    _drawLabel(canvas, x + width / 2, y - 20, label, color);
   }
 
   void _drawWindow(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -363,6 +417,122 @@ class _AnnotationPainter extends CustomPainter {
     _drawLabel(canvas, x + width / 2, y - 15, label, color);
   }
 
+  void _drawRailing(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
+    // Desenhar guarda-corpo como linha seguindo a forma
+    // Se altura for pequena, é horizontal (patamar)
+    // Se altura for maior que largura, é vertical ou inclinado (escada)
+    
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    
+    final fillPaint = Paint()
+      ..color = color.withOpacity(0.3)
+      ..style = PaintingStyle.fill;
+    
+    // Determinar se é horizontal ou inclinado
+    final isHorizontal = height < width * 0.3;
+    final isVertical = width < height * 0.3;
+    
+    if (isHorizontal) {
+      // Guarda-corpo horizontal (patamar)
+      final lineY = y + height / 2;
+      final linePath = Path()
+        ..moveTo(x, lineY)
+        ..lineTo(x + width, lineY);
+      
+      // Desenhar área de influência (faixa horizontal)
+      final areaRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, width, height),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(areaRect, fillPaint);
+      
+      // Linha principal
+      canvas.drawPath(linePath, paint);
+      
+      // Pequenos traços verticais para indicar suportes
+      final supportPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+      for (int i = 0; i <= 4; i++) {
+        final offsetX = x + (width / 4) * i;
+        canvas.drawLine(
+          Offset(offsetX, lineY - 8),
+          Offset(offsetX, lineY + 8),
+          supportPaint,
+        );
+      }
+      
+      // Label acima da linha
+      _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    } else if (isVertical) {
+      // Guarda-corpo vertical
+      final lineX = x + width / 2;
+      final linePath = Path()
+        ..moveTo(lineX, y)
+        ..lineTo(lineX, y + height);
+      
+      // Desenhar área de influência
+      final areaRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, width, height),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(areaRect, fillPaint);
+      
+      // Linha principal
+      canvas.drawPath(linePath, paint);
+      
+      // Label ao lado
+      _drawLabel(canvas, x + width + 10, y + height / 2, label, color);
+    } else {
+      // Guarda-corpo inclinado (escada) - desenhar como linha diagonal
+      final linePath = Path()
+        ..moveTo(x, y + height)
+        ..lineTo(x + width, y);
+      
+      // Desenhar área de influência (faixa ao longo da linha)
+      final areaPath = Path();
+      final perpendicular = 8.0; // Largura da faixa
+      areaPath.moveTo(x - perpendicular, y + height);
+      areaPath.lineTo(x + width - perpendicular, y);
+      areaPath.lineTo(x + width + perpendicular, y);
+      areaPath.lineTo(x + perpendicular, y + height);
+      areaPath.close();
+      canvas.drawPath(areaPath, fillPaint);
+      
+      // Linha principal
+      canvas.drawPath(linePath, paint);
+      
+      // Pequenos traços perpendiculares para indicar suportes
+      final supportPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+      for (int i = 0; i <= 4; i++) {
+        final t = i / 4.0;
+        final pointX = x + width * t;
+        final pointY = y + height * (1 - t);
+        final angle = math.atan2(height, width);
+        final perpX = pointX + math.cos(angle + math.pi / 2) * 8;
+        final perpY = pointY + math.sin(angle + math.pi / 2) * 8;
+        final perpX2 = pointX + math.cos(angle - math.pi / 2) * 8;
+        final perpY2 = pointY + math.sin(angle - math.pi / 2) * 8;
+        canvas.drawLine(
+          Offset(perpX, perpY),
+          Offset(perpX2, perpY2),
+          supportPaint,
+        );
+      }
+      
+      // Label acima da linha
+      _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    }
+  }
+
   void _drawGenericElement(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
     // Desenhar elemento genérico como retângulo
     final rect = RRect.fromRectAndRadius(
@@ -397,31 +567,50 @@ class _AnnotationPainter extends CustomPainter {
       patternPaint,
     );
     
-    // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    // Label fora da área sobreposta
+    _drawLabel(canvas, x + width / 2, y - 20, label, color);
   }
 
   void _drawLabel(Canvas canvas, double x, double y, String label, Color color) {
     final textPainter = TextPainter(
       text: TextSpan(
         text: label,
-        style: TextStyle(
+        style: const TextStyle(
           color: Colors.white,
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.bold,
-          shadows: [
-            Shadow(
-              color: Colors.black.withOpacity(0.8),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
         ),
       ),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     );
     textPainter.layout();
+    
+    // Desenhar fundo semi-transparente para melhor legibilidade
+    final padding = 6.0;
+    final bgRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        x - textPainter.width / 2 - padding,
+        y - padding,
+        textPainter.width + padding * 2,
+        textPainter.height + padding * 2,
+      ),
+      const Radius.circular(4),
+    );
+    
+    final bgPaint = Paint()
+      ..color = Colors.black.withOpacity(0.75)
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(bgRect, bgPaint);
+    
+    // Borda colorida
+    final borderPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawRRect(bgRect, borderPaint);
+    
+    // Desenhar texto
     textPainter.paint(
       canvas,
       Offset(x - textPainter.width / 2, y),
@@ -446,6 +635,8 @@ class _AnnotationPainter extends CustomPainter {
         return Colors.amber.shade400; // Amarelo para acabamento
       case 'installation':
         return Colors.teal.shade400; // Verde-azulado para instalação
+      case 'railing':
+        return Colors.amber.shade600; // Amarelo mais escuro para guarda-corpos
       default:
         return Colors.grey.shade400; // Cinza para genérico
     }
