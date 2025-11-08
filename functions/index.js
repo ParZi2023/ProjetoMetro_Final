@@ -16,20 +16,22 @@ const visionClient = new vision.ImageAnnotatorClient();
 // Helper: Gemini diff (Vertex AI) - gera relatório JSON estruturado APENAS com Gemini
 // Prompt especializado para análise de progresso de obras
 async function geminiDiff({ projectId, location, model, baseImageBuffer, comparedImageBuffer, pontoObra, etapaObra, temperature = 0.4 }) {
-  // Lista de modelos para tentar (fallback) - PRIORIZAR PRO (melhor análise)
+  // Lista de modelos para tentar (fallback) - PRIORIZAR FLASH (mais rápido) para evitar timeout
   // Baseado na lista de modelos disponíveis: gemini-2.5-pro, gemini-2.5-flash, gemini-2.0-flash-001
   const modelNames = [
     model,
-    'gemini-2.5-pro',          // Pro primeiro (MELHOR ANÁLISE - prioridade)
-    'gemini-2.5-flash',        // Flash como fallback (se Pro falhar)
-    'gemini-2.0-flash-001',    // Flash versão 001 (alternativa)
+    'gemini-2.5-flash',        // Flash primeiro (MAIS RÁPIDO - evita timeout)
+    'gemini-2.0-flash-001',    // Flash versão 001 (alternativa rápida)
+    'gemini-2.5-pro',          // Pro como último recurso (melhor análise mas mais lento)
   ].filter(Boolean);
   
   // Prompt especializado para análise de obras
-  const specializedPrompt = `Você é um engenheiro civil perito com mais de 20 anos de experiência em gestão de obras, segurança do trabalho e controle de qualidade.
+  const specializedPrompt = `Você é um engenheiro civil perito com experiência em gestão de obras e controle de qualidade.
 
 ANÁLISE SOLICITADA:
 Compare a IMAGEM IDEAL (primeira imagem) com a IMAGEM REAL (segunda imagem) do ponto de obra "${pontoObra}" na etapa "${etapaObra}".
+
+FOCO PRINCIPAL: Identificar elementos estruturais e de acabamento faltantes. Segurança é secundária.
 
 INSTRUÇÕES DETALHADAS:
 
@@ -40,25 +42,41 @@ INSTRUÇÕES DETALHADAS:
    - Subscores (presence, objects, colors, extras): detalhe a contribuição de cada fator
    - Rationale: explique o cálculo do progresso de forma técnica e objetiva
 
-2. SEGURANÇA DO TRABALHO (safetyFindings):
-   - EPIs: Verifique se trabalhadores estão usando capacete, óculos, luvas, calçados de segurança, cinto de segurança
-   - Riscos: Identifique áreas sem proteção (guarda-corpos, redes, sinalização), escavações abertas, materiais soltos, fiação exposta, máquinas sem proteção
-   - Comportamentos inseguros: trabalhadores em altura sem proteção, manuseio incorreto de materiais, áreas de risco sem sinalização
-   - Severidade: "critical" (risco imediato de morte/lesão grave), "high" (risco significativo), "medium" (risco moderado), "low" (risco baixo mas presente)
-   - Confidence: 0.0 a 1.0 baseado na clareza da evidência visual
+2. SEGURANÇA DO TRABALHO (safetyFindings) - OPCIONAL, APENAS RISCOS CRÍTICOS:
+   - APENAS reporte riscos CRÍTICOS e IMEDIATOS visíveis (ex: trabalhador em altura sem proteção, escavação profunda sem proteção)
+   - NÃO reporte: EPIs faltantes, sinalização, materiais soltos (a menos que sejam risco imediato)
+   - MÁXIMO de 2-3 itens de segurança (apenas os mais críticos)
+   - Severidade: "critical" (risco imediato de morte/lesão grave), "high" (risco significativo)
+   - Se não houver riscos críticos visíveis, retorne array vazio []
 
 3. MATERIAIS FALTANTES (missingMaterials):
    - Compare elementos estruturais, acabamentos, instalações que estão na imagem ideal mas NÃO estão na imagem real
    - Exemplos: pilares, vigas, lajes, paredes, portas, janelas, revestimentos, instalações elétricas/hidráulicas, telhado, cobertura
-   - Element: nome técnico do elemento (ex: "Pilar P-05", "Viga V-12", "Revestimento cerâmico", "Telhado")
-   - Description: descrição detalhada do que está faltando e onde deveria estar
+   
+   REGRAS DE NOMENCLATURA E ORGANIZAÇÃO:
+   - Element: nome CLARO, ÚNICO e DESCRITIVO do elemento faltante
+   - EVITE redundâncias: se dois elementos são muito próximos ou idênticos, unifique em um único item
+   - Use nomenclatura técnica quando possível, mas seja ESPECÍFICO:
+     * BOM: "Guarda-corpo escadaria esquerda", "Laje superior esquerda", "Pilar P-05"
+     * RUIM: "Guarda-corpo" (genérico), "Guarda-corpo da laje superior direita" e "Guarda-corpo do patamar super" (redundante)
+   - Para guarda-corpos: identifique a LOCALIZAÇÃO ESPECÍFICA (ex: "Guarda-corpo escadaria", "Guarda-corpo patamar superior")
+   - Para lajes/vigas: identifique a POSIÇÃO (ex: "Laje superior esquerda", "Viga central", "Laje cobertura")
+   - PRIORIZE APENAS elementos ESTRUTURAIS CRÍTICOS (pilares, vigas, lajes, paredes estruturais)
+   - Guarda-corpos e acabamentos APENAS se forem muito evidentes e importantes
+   - MÁXIMO de 5-6 elementos faltantes mais importantes (FOQUE NO ESSENCIAL, evite sobrecarga visual)
+   - Se houver muitos elementos, escolha os 5-6 MAIS VISÍVEIS e IMPORTANTES estruturalmente
+   
+   - Description: descrição MUITO CURTA e OBJETIVA (máximo 15 palavras):
+     * Apenas o essencial: o que é e onde está (ex: "Guarda-corpo faltando na escadaria esquerda")
+     * NÃO inclua explicações longas sobre importância
    - Position: coordenadas PRECISAS onde o elemento deveria estar na imagem real (em porcentagem 0-100):
      - IMPORTANTE: Analise cuidadosamente a posição relativa do elemento na imagem ideal e projete onde ele deveria aparecer na imagem real
      - Use referências visuais (outros elementos, bordas da imagem, estruturas visíveis) para calcular a posição exata
      - x: posição horizontal do CENTRO do elemento (0 = esquerda, 100 = direita)
      - y: posição vertical do CENTRO do elemento (0 = topo, 100 = base)
-     - width: largura aproximada em % da imagem (considere o tamanho relativo do elemento)
-     - height: altura aproximada em % da imagem (considere o tamanho relativo do elemento)
+     - width: largura aproximada em % da imagem (considere o tamanho relativo do elemento, seja conservador)
+     - height: altura aproximada em % da imagem (considere o tamanho relativo do elemento, seja conservador)
+     - Para guarda-corpos lineares: use width/height proporcional à extensão real (ex: guarda-corpo horizontal = width maior, height menor)
      - Seja PRECISO: pequenos erros de posicionamento afetam a visualização da sobreposição
    - Type: tipo do elemento ("structural" = estrutural, "finishing" = acabamento, "installation" = instalação, "roof" = telhado, "wall" = parede, "column" = pilar, "beam" = viga, "door" = porta, "window" = janela, "railing" = guarda-corpo/corrimão)
    - Confidence: 0.0 a 1.0 baseado na certeza da identificação e precisão do posicionamento
@@ -80,12 +98,24 @@ INSTRUÇÕES DETALHADAS:
    - Title: título curto e objetivo da ação
    - Description: descrição detalhada do que fazer, como fazer e por que é importante
 
-IMPORTANTE:
-- Seja PRECISO e TÉCNICO nas análises
+REGRAS GERAIS DE QUALIDADE:
+- FOCO: Elementos estruturais críticos (pilares, vigas, lajes, paredes estruturais)
+- Seja PRECISO mas SIMPLES - evite sobrecarga de informações
 - Base suas conclusões APENAS no que é visível nas imagens
 - Se algo não estiver claro, indique baixa confidence
+- EVITE anotações duplicadas ou redundantes - se dois elementos são muito similares ou próximos, unifique
+- PRIORIZE elementos estruturais críticos - guarda-corpos e acabamentos são secundários
+- Use nomenclatura CLARA e CURTA - evite descrições longas
+- Para elementos lineares (guarda-corpos, vigas horizontais): posicione no CENTRO da extensão
+- Para elementos pontuais (pilares, colunas): posicione no CENTRO do elemento
+- Verifique se as coordenadas não se sobrepõem excessivamente - se sim, ajuste ou unifique
+- MENOS É MAIS: 5 elementos bem posicionados são melhores que 10 confusos
+
+IMPORTANTE:
 - Gere APENAS JSON válido, sem texto adicional, sem markdown, sem comentários
 - O JSON deve ser parseável diretamente
+- SIMPLICIDADE: melhor ter 3-5 anotações claras do que 8-10 confusas
+- Segurança: apenas riscos críticos e imediatos (máximo 2-3 itens)
 
 FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
 {
@@ -161,9 +191,10 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
       ];
       console.log('📤 Enviando requisição para Gemini...');
       const startTime = Date.now();
-      // Timeout MUITO ALTO para Pro: 480s (8 minutos) para identificar se é demora
-      // Flash: 120s (2 minutos)
-      const timeoutMs = modelName.includes('flash') ? 120000 : 480000;
+      // Timeout otimizado: Flash é mais rápido, Pro pode demorar mais
+      // Flash: 180s (3 minutos) - aumentado para dar mais margem
+      // Pro: 300s (5 minutos) - reduzido para evitar timeout total da função
+      const timeoutMs = modelName.includes('flash') ? 180000 : 300000;
       const timeoutPromise = new Promise((_, reject) => 
         setTimeout(() => reject(new Error(`Timeout após ${timeoutMs/1000}s na requisição do modelo ${modelName}`)), timeoutMs)
       );
@@ -749,7 +780,7 @@ exports.compareImages = functions
           geminiReport = await geminiDiff({
             projectId: process.env.GCLOUD_PROJECT || projectId,
             location: g.location || 'us-central1',
-            model: g.model || 'gemini-2.5-pro',  // Pro primeiro (melhor análise, com timeout alto para debug)
+            model: g.model || 'gemini-2.5-flash',  // Flash primeiro (mais rápido, evita timeout)
             baseImageBuffer,
             comparedImageBuffer,
             pontoObra: pontoObra || 'Ponto da Obra',
@@ -776,11 +807,34 @@ exports.compareImages = functions
 
     // Se Gemini gerou relatório, usar seus dados como fonte principal
     let finalPercentage = finalEvolution;
+    let percentageSource = 'vision-algorithm';
+    
     if (geminiReport && !geminiReport.error && geminiReport.progress) {
       // Usar progresso do Gemini como fonte principal
-      finalPercentage = geminiReport.progress.overallPercentage || finalEvolution;
-      console.log('📊 Usando progresso do Gemini:', finalPercentage + '%');
+      const geminiPercentage = geminiReport.progress.overallPercentage;
+      if (typeof geminiPercentage === 'number' && geminiPercentage >= 0 && geminiPercentage <= 100) {
+        finalPercentage = Math.round(geminiPercentage * 10) / 10; // Arredondar para 1 casa decimal
+        percentageSource = 'gemini';
+        console.log('📊 Usando progresso do Gemini:', finalPercentage + '%');
+      } else {
+        console.warn('⚠️ Percentual do Gemini inválido:', geminiPercentage, '- usando algoritmo Vision');
+      }
+    } else {
+      // Garantir que o percentual do algoritmo Vision também seja arredondado
+      finalPercentage = Math.round(finalEvolution * 10) / 10;
+      console.log('📊 Usando progresso do algoritmo Vision:', finalPercentage + '%');
     }
+    
+    // Log detalhado para debug de inconsistências
+    console.log('📋 Resumo do cálculo de percentual:', {
+      source: percentageSource,
+      finalPercentage,
+      baseImageUrl: baseImageUrl.substring(0, 50) + '...',
+      comparedImageUrl: comparedImageUrl.substring(0, 50) + '...',
+      projectId: projectId || 'não fornecido',
+      pontoId: pontoId || 'não fornecido',
+      geminiEnabled: !!(geminiReport && !geminiReport.error),
+    });
 
     // Retornar resultados (callable retorna direto)
     return {

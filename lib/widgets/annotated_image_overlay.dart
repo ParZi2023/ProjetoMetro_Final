@@ -121,68 +121,175 @@ class _AnnotationPainter extends CustomPainter {
 
     if (missingMaterials.isEmpty) return;
 
-    // Desenhar sobreposições dos elementos faltantes
-    for (var material in missingMaterials) {
+    // Calcular a área efetiva onde a imagem está sendo exibida
+    // Considerando BoxFit.contain que mantém o aspect ratio
+    // Proteção contra divisão por zero
+    if (image.width <= 0 || image.height <= 0 || size.width <= 0 || size.height <= 0) {
+      return; // Não desenhar se dimensões inválidas
+    }
+    
+    final imageAspectRatio = image.width / image.height;
+    final widgetAspectRatio = size.width / size.height;
+    
+    // Calcular dimensões efetivas da imagem dentro do widget
+    double effectiveWidth, effectiveHeight, offsetX, offsetY;
+    
+    if (imageAspectRatio > widgetAspectRatio) {
+      // Imagem é mais larga - altura se ajusta
+      effectiveWidth = size.width;
+      effectiveHeight = size.width / imageAspectRatio;
+      offsetX = 0;
+      offsetY = (size.height - effectiveHeight) / 2;
+    } else {
+      // Imagem é mais alta - largura se ajusta
+      effectiveWidth = size.height * imageAspectRatio;
+      effectiveHeight = size.height;
+      offsetX = (size.width - effectiveWidth) / 2;
+      offsetY = 0;
+    }
+
+    // Desenhar sobreposições dos elementos faltantes com círculos/setas simples
+    // LIMITAR a 6 elementos mais importantes para evitar sobrecarga visual
+    final maxElements = 6;
+    final materialsToShow = missingMaterials.length > maxElements 
+        ? missingMaterials.sublist(0, maxElements)
+        : missingMaterials;
+    
+    for (int i = 0; i < materialsToShow.length; i++) {
+      final material = materialsToShow[i];
       final element = material['element'] as String? ?? 'Elemento';
       final type = material['type'] as String? ?? 'structural';
       final position = material['position'] as Map<String, dynamic>?;
       
       if (position != null) {
-        // Desenhar elemento faltante na posição especificada
-        _drawMissingElement(
+        // Desenhar elemento faltante com círculo/seta simples
+        _drawSimpleMarker(
           canvas: canvas,
           size: size,
           element: element,
           type: type,
           position: position,
+          index: i + 1, // Número do marcador (1, 2, 3...)
+          effectiveWidth: effectiveWidth,
+          effectiveHeight: effectiveHeight,
+          offsetX: offsetX,
+          offsetY: offsetY,
         );
       }
     }
   }
 
-  void _drawMissingElement({
+  // Desenhar marcador simples (círculo + seta) para elementos faltantes
+  void _drawSimpleMarker({
     required Canvas canvas,
     required Size size,
     required String element,
     required String type,
     required Map<String, dynamic> position,
+    required int index,
+    required double effectiveWidth,
+    required double effectiveHeight,
+    required double offsetX,
+    required double offsetY,
   }) {
     // Converter porcentagens para coordenadas reais
-    final x = (position['x'] as num? ?? 0).toDouble() / 100 * size.width;
-    final y = (position['y'] as num? ?? 0).toDouble() / 100 * size.height;
-    final width = (position['width'] as num? ?? 20).toDouble() / 100 * size.width;
-    final height = (position['height'] as num? ?? 20).toDouble() / 100 * size.height;
+    final centerX = (position['x'] as num? ?? 0).toDouble() / 100 * effectiveWidth + offsetX;
+    final centerY = (position['y'] as num? ?? 0).toDouble() / 100 * effectiveHeight + offsetY;
+    final width = (position['width'] as num? ?? 20).toDouble() / 100 * effectiveWidth;
+    final height = (position['height'] as num? ?? 20).toDouble() / 100 * effectiveHeight;
 
-    // Detectar tipo melhorado (verifica também no nome do elemento)
+    // Detectar tipo para cor
     final detectedType = _detectElementType(element, type);
     final color = _getElementColor(detectedType);
     
-    // Desenhar forma baseada no tipo detectado
-    switch (detectedType) {
-      case 'roof':
-        _drawRoof(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'wall':
-        _drawWall(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'column':
-        _drawColumn(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'beam':
-        _drawBeam(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'door':
-        _drawDoor(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'window':
-        _drawWindow(canvas, size, x, y, width, height, color, element);
-        break;
-      case 'railing':
-        _drawRailing(canvas, size, x, y, width, height, color, element);
-        break;
-      default:
-        _drawGenericElement(canvas, size, x, y, width, height, color, element);
-    }
+    // Tamanho do círculo baseado no tamanho do elemento
+    final circleRadius = math.max(12.0, math.min(width, height) * 0.3).clamp(12.0, 20.0);
+    
+    // Desenhar círculo com borda
+    final circlePaint = Paint()
+      ..color = color.withOpacity(0.3)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(centerX, centerY), circleRadius, circlePaint);
+    
+    final borderPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    canvas.drawCircle(Offset(centerX, centerY), circleRadius, borderPaint);
+    
+    // Desenhar número no centro do círculo
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: index.toString(),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    );
+    textPainter.layout();
+    textPainter.paint(
+      canvas,
+      Offset(centerX - textPainter.width / 2, centerY - textPainter.height / 2),
+    );
+    
+    // Desenhar seta apontando para o elemento (do canto mais próximo para o centro)
+    final arrowLength = circleRadius + 8;
+    final arrowStartX = centerX - arrowLength;
+    final arrowStartY = centerY - arrowLength;
+    
+    // Ajustar posição da seta para não sair da imagem
+    double finalArrowStartX = arrowStartX;
+    double finalArrowStartY = arrowStartY;
+    
+    if (arrowStartX < 0) finalArrowStartX = centerX + arrowLength;
+    if (arrowStartY < 0) finalArrowStartY = centerY + arrowLength;
+    if (arrowStartX > size.width) finalArrowStartX = centerX - arrowLength;
+    if (arrowStartY > size.height) finalArrowStartY = centerY - arrowLength;
+    
+    // Desenhar linha da seta
+    final arrowPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    
+    canvas.drawLine(
+      Offset(finalArrowStartX, finalArrowStartY),
+      Offset(centerX - circleRadius * 0.7, centerY - circleRadius * 0.7),
+      arrowPaint,
+    );
+    
+    // Desenhar ponta da seta (pequeno triângulo)
+    final arrowPath = Path();
+    final arrowTipX = centerX - circleRadius * 0.7;
+    final arrowTipY = centerY - circleRadius * 0.7;
+    final arrowSize = 6.0;
+    
+    // Calcular direção da seta
+    final dx = arrowTipX - finalArrowStartX;
+    final dy = arrowTipY - finalArrowStartY;
+    final angle = math.atan2(dy, dx);
+    
+    // Ponta da seta (triângulo)
+    arrowPath.moveTo(arrowTipX, arrowTipY);
+    arrowPath.lineTo(
+      arrowTipX - arrowSize * math.cos(angle - math.pi / 6),
+      arrowTipY - arrowSize * math.sin(angle - math.pi / 6),
+    );
+    arrowPath.lineTo(
+      arrowTipX - arrowSize * math.cos(angle + math.pi / 6),
+      arrowTipY - arrowSize * math.sin(angle + math.pi / 6),
+    );
+    arrowPath.close();
+    
+    final arrowFillPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(arrowPath, arrowFillPaint);
   }
 
   // Detectar tipo de elemento baseado no nome e tipo fornecido
@@ -268,7 +375,7 @@ class _AnnotationPainter extends CustomPainter {
     }
     
     // Label
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
   void _drawWall(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -304,7 +411,7 @@ class _AnnotationPainter extends CustomPainter {
     }
     
     // Label fora da área sobreposta
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
   void _drawColumn(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -326,7 +433,7 @@ class _AnnotationPainter extends CustomPainter {
     canvas.drawRRect(rect, borderPaint);
     
     // Label fora da área sobreposta
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
   void _drawBeam(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -348,7 +455,7 @@ class _AnnotationPainter extends CustomPainter {
     canvas.drawRRect(rect, borderPaint);
     
     // Label fora da área sobreposta
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
   void _drawDoor(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -376,7 +483,7 @@ class _AnnotationPainter extends CustomPainter {
     canvas.drawCircle(Offset(x + width - 10, y + height / 2), 4, handlePaint);
     
     // Label fora da área sobreposta
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
   void _drawWindow(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -414,7 +521,7 @@ class _AnnotationPainter extends CustomPainter {
     );
     
     // Label
-    _drawLabel(canvas, x + width / 2, y - 15, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 15, label, color);
   }
 
   void _drawRailing(Canvas canvas, Size size, double x, double y, double width, double height, Color color, String label) {
@@ -468,7 +575,7 @@ class _AnnotationPainter extends CustomPainter {
       }
       
       // Label acima da linha
-      _drawLabel(canvas, x + width / 2, y - 20, label, color);
+      _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
     } else if (isVertical) {
       // Guarda-corpo vertical
       final lineX = x + width / 2;
@@ -487,7 +594,7 @@ class _AnnotationPainter extends CustomPainter {
       canvas.drawPath(linePath, paint);
       
       // Label ao lado
-      _drawLabel(canvas, x + width + 10, y + height / 2, label, color);
+      _drawLabel(canvas, size, x + width + 10, y + height / 2, label, color);
     } else {
       // Guarda-corpo inclinado (escada) - desenhar como linha diagonal
       final linePath = Path()
@@ -529,7 +636,7 @@ class _AnnotationPainter extends CustomPainter {
       }
       
       // Label acima da linha
-      _drawLabel(canvas, x + width / 2, y - 20, label, color);
+      _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
     }
   }
 
@@ -568,13 +675,18 @@ class _AnnotationPainter extends CustomPainter {
     );
     
     // Label fora da área sobreposta
-    _drawLabel(canvas, x + width / 2, y - 20, label, color);
+    _drawLabel(canvas, size, x + width / 2, y - 20, label, color);
   }
 
-  void _drawLabel(Canvas canvas, double x, double y, String label, Color color) {
+  void _drawLabel(Canvas canvas, Size size, double x, double y, String label, Color color) {
+    // Truncar label se muito longo (máximo 40 caracteres)
+    final displayLabel = label.length > 40 
+        ? '${label.substring(0, 37)}...' 
+        : label;
+    
     final textPainter = TextPainter(
       text: TextSpan(
-        text: label,
+        text: displayLabel,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11,
@@ -583,15 +695,40 @@ class _AnnotationPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
+      maxLines: 2, // Permitir até 2 linhas
     );
-    textPainter.layout();
+    
+    // Limitar largura máxima do texto (80% da largura do canvas)
+    final maxWidth = size.width * 0.8;
+    textPainter.layout(maxWidth: maxWidth);
+    
+    // Verificar se o label cabe na posição desejada
+    // Se estiver muito próximo das bordas, ajustar posição
+    final padding = 6.0;
+    final labelWidth = textPainter.width + padding * 2;
+    final labelHeight = textPainter.height + padding * 2;
+    
+    // Ajustar posição X se necessário para não cortar nas bordas
+    double adjustedX = x;
+    if (x - labelWidth / 2 < 0) {
+      adjustedX = labelWidth / 2 + padding;
+    } else if (x + labelWidth / 2 > size.width) {
+      adjustedX = size.width - labelWidth / 2 - padding;
+    }
+    
+    // Ajustar posição Y se necessário (evitar cortar no topo ou base)
+    double adjustedY = y;
+    if (y - labelHeight < 0) {
+      adjustedY = labelHeight + padding;
+    } else if (y + labelHeight > size.height) {
+      adjustedY = size.height - labelHeight - padding;
+    }
     
     // Desenhar fundo semi-transparente para melhor legibilidade
-    final padding = 6.0;
     final bgRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(
-        x - textPainter.width / 2 - padding,
-        y - padding,
+        adjustedX - textPainter.width / 2 - padding,
+        adjustedY - padding,
         textPainter.width + padding * 2,
         textPainter.height + padding * 2,
       ),
@@ -599,7 +736,7 @@ class _AnnotationPainter extends CustomPainter {
     );
     
     final bgPaint = Paint()
-      ..color = Colors.black.withOpacity(0.75)
+      ..color = Colors.black.withOpacity(0.85) // Mais opaco para melhor legibilidade
       ..style = PaintingStyle.fill;
     canvas.drawRRect(bgRect, bgPaint);
     
@@ -613,7 +750,7 @@ class _AnnotationPainter extends CustomPainter {
     // Desenhar texto
     textPainter.paint(
       canvas,
-      Offset(x - textPainter.width / 2, y),
+      Offset(adjustedX - textPainter.width / 2, adjustedY),
     );
   }
 

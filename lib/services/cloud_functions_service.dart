@@ -45,10 +45,11 @@ class CloudFunctionsService {
       print('🔵 Região: $_region');
       print('📤 Dados enviados: ${jsonEncode(requestData)}');
 
-      // Chamar função callable
+      // Chamar função callable com timeout aumentado
+      // Firebase Functions tem limite de 540s, mas vamos usar um pouco menos para margem de segurança
       final callable = functions.httpsCallable(_compareImagesFunction);
       final result = await callable.call(requestData).timeout(
-        const Duration(seconds: 540), // 9 minutos - máximo para funções callable (modelos Pro podem demorar)
+        const Duration(seconds: 520), // 8min40s - margem de segurança para evitar deadline-exceeded
       );
 
       print('✅ Resposta recebida: ${result.data}');

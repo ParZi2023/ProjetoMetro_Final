@@ -434,14 +434,19 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Legenda
-          _buildLegend(),
+          // Lista numerada dos elementos faltantes (limitado a 6 para evitar sobrecarga)
+          if (gemini['missingMaterials'] != null && (gemini['missingMaterials'] as List).isNotEmpty)
+            _buildMissingElementsList(
+              (gemini['missingMaterials'] as List).length > 6
+                  ? (gemini['missingMaterials'] as List).sublist(0, 6)
+                  : (gemini['missingMaterials'] as List),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildLegend() {
+  Widget _buildMissingElementsList(List materials) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -452,50 +457,115 @@ class _ReportScreenState extends State<ReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Legenda - Elementos Faltantes',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimaryColor,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 16,
-            runSpacing: 12,
+          Row(
             children: [
-              _buildLegendItem('Telhado', Colors.blue.shade400),
-              _buildLegendItem('Parede', Colors.orange.shade400),
-              _buildLegendItem('Pilar', Colors.red.shade400),
-              _buildLegendItem('Viga', Colors.purple.shade400),
-              _buildLegendItem('Porta', Colors.green.shade400),
-              _buildLegendItem('Janela', Colors.cyan.shade400),
-              _buildLegendItem('Acabamento', Colors.amber.shade400),
-              _buildLegendItem('Instalação', Colors.teal.shade400),
+              Icon(Icons.location_on, size: 20, color: AppTheme.primaryColor),
+              const SizedBox(width: 8),
+              Text(
+                'Elementos Faltantes',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimaryColor,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: AppTheme.primaryColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Os elementos destacados em cores mostram o que falta para concluir a obra conforme o projeto ideal.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppTheme.textSecondaryColor,
+          ...List.generate(materials.length, (index) {
+            final material = materials[index] as Map<String, dynamic>;
+            final element = material['element'] as String? ?? 'Elemento';
+            final type = material['type'] as String? ?? 'structural';
+            final description = material['description'] as String? ?? '';
+            
+            // Detectar cor baseada no tipo
+            Color color;
+            switch (type) {
+              case 'roof':
+                color = Colors.blue.shade400;
+                break;
+              case 'wall':
+                color = Colors.orange.shade400;
+                break;
+              case 'column':
+                color = Colors.red.shade400;
+                break;
+              case 'beam':
+                color = Colors.purple.shade400;
+                break;
+              case 'door':
+                color = Colors.green.shade400;
+                break;
+              case 'window':
+                color = Colors.cyan.shade400;
+                break;
+              case 'finishing':
+                color = Colors.amber.shade400;
+                break;
+              case 'installation':
+                color = Colors.teal.shade400;
+                break;
+              case 'railing':
+                color = Colors.amber.shade600;
+                break;
+              default:
+                color = Colors.grey.shade400;
+            }
+            
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Número do marcador
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: color, width: 2),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          element,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimaryColor,
+                          ),
+                        ),
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            description,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppTheme.textSecondaryColor,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
