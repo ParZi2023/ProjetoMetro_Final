@@ -375,54 +375,83 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.all(10),
-                                              decoration: BoxDecoration(
-                                                gradient: LinearGradient(
-                                                  colors: [
-                                                    AppTheme.primaryColor.withOpacity(0.15),
-                                                    AppTheme.primaryLight.withOpacity(0.1),
-                                                  ],
+                                        Flexible(
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                  gradient: LinearGradient(
+                                                    colors: [
+                                                      AppTheme.primaryColor.withOpacity(0.15),
+                                                      AppTheme.primaryLight.withOpacity(0.1),
+                                                    ],
+                                                  ),
+                                                  borderRadius: BorderRadius.circular(14),
                                                 ),
-                                                borderRadius: BorderRadius.circular(14),
+                                                child: const Icon(Icons.place_rounded, color: AppTheme.primaryColor, size: 24),
                                               ),
-                                              child: const Icon(Icons.place_rounded, color: AppTheme.primaryColor, size: 24),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              'Pontos da Obra',
-                                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                                color: AppTheme.textPrimaryColor,
+                                              const SizedBox(width: 12),
+                                              Flexible(
+                                                child: Text(
+                                                  'Pontos da Obra',
+                                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppTheme.textPrimaryColor,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            gradient: AppTheme.organicGradient,
-                                            borderRadius: BorderRadius.circular(20),
-                                            boxShadow: AppTheme.floatingShadow,
-                                          ),
-                                          child: OutlinedButton.icon(
-                                            onPressed: _openAddPonto,
-                                            icon: const Icon(Icons.add_rounded, color: Colors.white),
-                                            label: const Text(
-                                              'Adicionar Ponto',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
+                                        const SizedBox(width: 8),
+                                        Builder(
+                                          builder: (context) {
+                                            final screenWidth = MediaQuery.of(context).size.width;
+                                            // Se a largura da tela for menor que 380px, mostra só o ícone
+                                            if (screenWidth < 380) {
+                                              return Container(
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.primaryColor,
+                                                  borderRadius: BorderRadius.circular(20),
+                                                  boxShadow: AppTheme.floatingShadow,
+                                                ),
+                                                child: IconButton(
+                                                  onPressed: _openAddPonto,
+                                                  icon: const Icon(Icons.add_rounded, color: Colors.white),
+                                                  tooltip: 'Adicionar Ponto',
+                                                ),
+                                              );
+                                            }
+                                            // Caso contrário, mostra o botão completo
+                                            return Container(
+                                              decoration: BoxDecoration(
+                                                color: AppTheme.primaryColor,
+                                                borderRadius: BorderRadius.circular(20),
+                                                boxShadow: AppTheme.floatingShadow,
                                               ),
-                                            ),
-                                            style: OutlinedButton.styleFrom(
-                                              side: BorderSide.none,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(16),
+                                              child: OutlinedButton.icon(
+                                                onPressed: _openAddPonto,
+                                                icon: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                                                label: const Text(
+                                                  'Adicionar Ponto',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13,
+                                                  ),
+                                                ),
+                                                style: OutlinedButton.styleFrom(
+                                                  side: BorderSide.none,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(16),
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ),
+                                            );
+                                          },
                                         ),
                                       ],
                                     ),
@@ -749,7 +778,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   color: AppTheme.primaryColor,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: _buildInfoItem(
                   icon: Icons.calendar_today_rounded,
@@ -814,11 +843,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 child: Icon(icon, color: color, size: 20),
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondaryColor,
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textSecondaryColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -953,11 +985,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 child: const Icon(Icons.history_rounded, color: AppTheme.secondaryColor, size: 24),
               ),
               const SizedBox(width: 12),
-              Text(
-                'Histórico de Comparações',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimaryColor,
+              Flexible(
+                child: Text(
+                  'Histórico de Comparações',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimaryColor,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
