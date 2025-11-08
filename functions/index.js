@@ -29,16 +29,18 @@ async function geminiDiff({ projectId, location, model, baseImageBuffer, compare
   const specializedPrompt = `Você é um engenheiro civil perito com experiência em gestão de obras e controle de qualidade.
 
 ANÁLISE SOLICITADA:
-Compare a IMAGEM IDEAL (primeira imagem) com a IMAGEM REAL (segunda imagem) do ponto de obra "${pontoObra}" na etapa "${etapaObra}".
+Compare a CAPTURA DE TELA DE MODELO BIM (primeira imagem - SEMPRE um arquivo BIM/projeto arquitetônico) com a FOTO REAL DA OBRA (segunda imagem - foto atual do canteiro) do ponto de obra "${pontoObra}" na etapa "${etapaObra}".
+
+IMPORTANTE: A primeira imagem é SEMPRE uma captura de tela de modelo BIM (Building Information Modeling), representando o projeto arquitetônico/estrutural conforme planejado. A segunda imagem é SEMPRE uma foto real da obra atual.
 
 FOCO PRINCIPAL: Identificar elementos estruturais e de acabamento faltantes. Segurança é secundária.
 
 INSTRUÇÕES DETALHADAS:
 
 1. PROGRESSO GERAL (overallPercentage):
-   - Analise quantitativamente o quanto da obra ideal foi executado na imagem real
+   - Analise quantitativamente o quanto do modelo BIM (projeto planejado) foi executado na foto real da obra
    - Considere: elementos estruturais concluídos, acabamentos, instalações, áreas construídas
-   - Use escala de 0-100% (0% = nada iniciado, 100% = totalmente conforme o ideal)
+   - Use escala de 0-100% (0% = nada iniciado, 100% = totalmente conforme o modelo BIM)
    - Subscores (presence, objects, colors, extras): detalhe a contribuição de cada fator
    - Rationale: explique o cálculo do progresso de forma técnica e objetiva
 
@@ -50,7 +52,7 @@ INSTRUÇÕES DETALHADAS:
    - Se não houver riscos críticos visíveis, retorne array vazio []
 
 3. MATERIAIS FALTANTES (missingMaterials):
-   - Compare elementos estruturais, acabamentos, instalações que estão na imagem ideal mas NÃO estão na imagem real
+   - Compare elementos estruturais, acabamentos, instalações que estão na captura de tela do modelo BIM mas NÃO estão na foto real da obra
    - Exemplos: pilares, vigas, lajes, paredes, portas, janelas, revestimentos, instalações elétricas/hidráulicas, telhado, cobertura
    
    REGRAS DE NOMENCLATURA E ORGANIZAÇÃO:
@@ -69,8 +71,8 @@ INSTRUÇÕES DETALHADAS:
    - Description: descrição MUITO CURTA e OBJETIVA (máximo 15 palavras):
      * Apenas o essencial: o que é e onde está (ex: "Guarda-corpo faltando na escadaria esquerda")
      * NÃO inclua explicações longas sobre importância
-   - Position: coordenadas PRECISAS onde o elemento deveria estar na imagem real (em porcentagem 0-100):
-     - IMPORTANTE: Analise cuidadosamente a posição relativa do elemento na imagem ideal e projete onde ele deveria aparecer na imagem real
+   - Position: coordenadas PRECISAS onde o elemento deveria estar na foto real da obra (em porcentagem 0-100):
+     - IMPORTANTE: Analise cuidadosamente a posição relativa do elemento na captura de tela do modelo BIM e projete onde ele deveria aparecer na foto real da obra
      - Use referências visuais (outros elementos, bordas da imagem, estruturas visíveis) para calcular a posição exata
      - x: posição horizontal do CENTRO do elemento (0 = esquerda, 100 = direita)
      - y: posição vertical do CENTRO do elemento (0 = topo, 100 = base)
@@ -82,11 +84,11 @@ INSTRUÇÕES DETALHADAS:
    - Confidence: 0.0 a 1.0 baseado na certeza da identificação e precisão do posicionamento
 
 4. DISCREPÂNCIAS (discrepancies):
-   - Compare dimensões, posicionamento, alinhamento, qualidade entre ideal e real
+   - Compare dimensões, posicionamento, alinhamento, qualidade entre o modelo BIM e a foto real da obra
    - Element: nome do elemento (ex: "Parede Norte", "Pilar Central", "Laje do 2º andar")
    - Metric: tipo de medição (ex: "altura", "largura", "alinhamento vertical", "esquadro", "nível")
-   - Expected: valor esperado conforme projeto ideal
-   - Measured: valor observado na imagem real (estimativa visual)
+   - Expected: valor esperado conforme o modelo BIM (projeto planejado)
+   - Measured: valor observado na foto real da obra (estimativa visual)
    - Delta: diferença entre esperado e medido
    - Tolerance: tolerância aceitável (ex: "±2cm", "±5mm")
    - Severity: "high" (fora de tolerância crítica), "medium" (fora de tolerância), "low" (dentro mas próximo do limite)
@@ -182,9 +184,9 @@ FORMATO JSON OBRIGATÓRIO (sem markdown, apenas JSON puro):
           role: 'user',
           parts: [
             { text: specializedPrompt },
-            // Imagem ideal (projeto)
+            // Captura de tela de modelo BIM (projeto arquitetônico)
             { inlineData: { mimeType: 'image/jpeg', data: baseImageBuffer.toString('base64') } },
-            // Imagem real (obra atual)
+            // Foto real da obra atual
             { inlineData: { mimeType: 'image/jpeg', data: comparedImageBuffer.toString('base64') } },
           ]
         }
@@ -451,7 +453,7 @@ exports.compareImages = functions
       (label) => !comparedLabels.has(label)
     );
 
-    // Se projectId/pontoId presentes, calcular conformidade Ideal vs Atual com pesos por projeto
+    // Se projectId/pontoId presentes, calcular conformidade Modelo BIM vs Foto Real com pesos por projeto
     const db = admin.firestore();
     let finalEvolution = 0;
     let debugScores = {};
@@ -488,7 +490,7 @@ exports.compareImages = functions
         console.warn('⚠️ Falha ao carregar pesos do projeto, usando defaults', e?.message);
       }
 
-      // Análise do ideal (rótulos/objetos/cores) – cachear em projects/{projectId}/pontos/{pontoId}
+      // Análise do modelo BIM (rótulos/objetos/cores) – cachear em projects/{projectId}/pontos/{pontoId}
       let pontoDoc;
       try {
         pontoDoc = await db.collection('projects').doc(projectId).collection('pontos').doc(pontoId).get();
@@ -497,7 +499,7 @@ exports.compareImages = functions
       }
 
       let idealAnalysis = pontoDoc?.data()?.idealAnalysis;
-      // Extrair dados do ideal a partir do baseResult (baseImageUrl é a imagem ideal neste fluxo)
+      // Extrair dados do modelo BIM a partir do baseResult (baseImageUrl é a captura de tela do modelo BIM neste fluxo)
       const idealLabels = baseLabelsArray.map(l => (l.description || '').toLowerCase()).filter(Boolean);
       const baseObjectsFull = (baseResult.localizedObjectAnnotations || []).map(o => ({
         name: (o.name || '').toLowerCase(),
@@ -690,7 +692,7 @@ exports.compareImages = functions
         matchedInstances: totalMatchedInstances,
       };
 
-      console.log('📊 Andamento (ideal vs atual):', { ...debugScores, final: finalEvolution.toFixed(1) + '%' });
+      console.log('📊 Andamento (modelo BIM vs foto real):', { ...debugScores, final: finalEvolution.toFixed(1) + '%' });
     } else {
       // ALGORITMO ORIGINAL (base antiga vs nova) – mantém comportamento anterior
       // Mudança na quantidade de objetos (40%), complexidade de labels (30%), mudanças (20%), dissimilaridade (10%)
