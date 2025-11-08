@@ -87,7 +87,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'Ideal vs. Real',
+                                          'Modelo BIM vs. Real',
                                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             color: AppTheme.textSecondaryColor,
                                           ),
@@ -104,7 +104,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                   Expanded(
                                     child: _buildImageCard(
                                       context,
-                                      'Ideal',
+                                      'Modelo BIM',
                                       _c!.baseImageUrl,
                                       AppTheme.primaryColor,
                                       Icons.photo_library,

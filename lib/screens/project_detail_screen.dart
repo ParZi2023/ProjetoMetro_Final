@@ -197,7 +197,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
       await RegistroObraService.saveRegistro(newRegistro);
 
-      // Comparar com a imagem ideal do ponto
+      // Comparar com a captura do modelo BIM do ponto
       final comparisonId = await AIComparisonService.compareWithIdeal(
         projectId: widget.project.id,
         pontoId: _selectedPontoId!,
@@ -573,7 +573,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                                                 ),
                                                                 const SizedBox(width: 6),
                                                                 Text(
-                                                                  p.idealImageUrl != null ? 'Ideal definido' : 'Ideal não definido',
+                                                                  p.idealImageUrl != null ? 'Modelo BIM definido' : 'Modelo BIM não definido',
                                                                   style: TextStyle(
                                                                     color: p.idealImageUrl != null ? AppTheme.successColor : AppTheme.warningColor,
                                                                     fontSize: 12,

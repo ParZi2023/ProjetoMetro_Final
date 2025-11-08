@@ -54,7 +54,7 @@ class _PontoObraFormScreenState extends State<PontoObraFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_idealFile == null && _idealBytes == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione a imagem ideal do ponto.')),
+        const SnackBar(content: Text('Selecione a captura do modelo BIM do ponto.')),
       );
       return;
     }
@@ -83,7 +83,7 @@ class _PontoObraFormScreenState extends State<PontoObraFormScreen> {
           imageFile: _idealFile!,
         );
       } else {
-        throw Exception('Imagem ideal inválida');
+        throw Exception('Captura do modelo BIM inválida');
       }
 
       await PontoObraService.updatePonto(
@@ -136,7 +136,7 @@ class _PontoObraFormScreenState extends State<PontoObraFormScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Imagem Ideal',
+                'Captura do Modelo BIM',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -209,7 +209,7 @@ class _PontoObraFormScreenState extends State<PontoObraFormScreen> {
         children: const [
           Icon(Icons.add_photo_alternate, size: 48, color: Colors.grey),
           SizedBox(height: 8),
-          Text('Toque para selecionar a imagem ideal'),
+          Text('Toque para selecionar a captura do modelo BIM'),
         ],
       ),
     );

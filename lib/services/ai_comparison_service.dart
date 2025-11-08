@@ -80,7 +80,7 @@ class AIComparisonService {
     }
   }
 
-  /// Compara um registro atual com a imagem ideal de um ponto
+  /// Compara um registro atual com a captura do modelo BIM de um ponto
   /// Cria o documento de comparação e processa via Cloud Function
   static Future<String> compareWithIdeal({
     required String projectId,
@@ -100,7 +100,7 @@ class AIComparisonService {
 
       final ponto = await PontoObraService.getPonto(projectId: projectId, pontoId: pontoId);
       if (ponto == null || ponto.idealImageUrl == null) {
-        throw Exception('Ponto não encontrado ou sem imagem ideal');
+        throw Exception('Ponto não encontrado ou sem captura do modelo BIM');
       }
 
       final comparisonId = _firestore.collection(_collectionName).doc().id;
@@ -129,7 +129,7 @@ class AIComparisonService {
 
       return comparisonId;
     } catch (e) {
-      print('Erro ao comparar com ideal: $e');
+      print('Erro ao comparar com modelo BIM: $e');
       rethrow;
     }
   }

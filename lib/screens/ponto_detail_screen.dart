@@ -240,7 +240,7 @@ class _PontoDetailScreenState extends State<PontoDetailScreen> {
                                                   Icon(Icons.image_outlined, size: 48, color: Colors.grey[400]),
                                                   const SizedBox(height: 8),
                                                   Text(
-                                                    'Sem imagem ideal',
+                                                    'Sem captura do modelo BIM',
                                                     style: TextStyle(color: Colors.grey[600]),
                                                   ),
                                                 ],
@@ -260,7 +260,7 @@ class _PontoDetailScreenState extends State<PontoDetailScreen> {
                                     Icon(Icons.photo, size: 16, color: AppTheme.secondaryColor),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'Foto Ideal (Fim da Obra)',
+                                      'Captura do Modelo BIM',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
