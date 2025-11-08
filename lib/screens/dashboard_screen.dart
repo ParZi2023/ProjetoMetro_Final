@@ -9,6 +9,7 @@ import '../utils/app_theme.dart';
 import '../widgets/project_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/metro_logo.dart';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import 'registro_obra_form_screen.dart';
@@ -46,7 +47,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppConstants.dashboardTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MetroLogo(size: 32, useHorizontalLogo: false),
+            const SizedBox(width: 12),
+            Text(AppConstants.dashboardTitle),
+          ],
+        ),
         actions: [
           Consumer<AuthProvider>(
             builder: (context, auth, _) {

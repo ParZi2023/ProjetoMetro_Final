@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../services/registro_obra_service.dart';
 import '../models/registro_obra.dart';
 import '../utils/app_theme.dart';
+import '../widgets/metro_logo.dart';
 import 'registro_obra_detail_screen.dart';
 import '../services/image_service.dart';
 import 'registro_obra_form_screen.dart';
@@ -65,7 +66,16 @@ class _RegistrosTimelineScreenState extends State<RegistrosTimelineScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.projectName == null ? 'Linha do Tempo' : 'Obra: ${widget.projectName}'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MetroLogo(size: 28, useHorizontalLogo: false),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(widget.projectName == null ? 'Linha do Tempo' : 'Obra: ${widget.projectName}'),
+            ),
+          ],
+        ),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         actions: [

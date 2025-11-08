@@ -12,6 +12,7 @@ import '../services/registro_obra_service.dart';
 import '../services/firebase_storage_service.dart';
 import '../services/ponto_obra_service.dart';
 import '../widgets/safe_image.dart';
+import '../widgets/metro_logo.dart';
 import '../utils/app_theme.dart';
 import '../providers/auth_provider.dart' as app_auth;
 import 'evolution_history_screen.dart';
@@ -257,21 +258,25 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _currentProject?.name ?? widget.project.name,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-            letterSpacing: -0.5,
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MetroLogo(size: 28, useHorizontalLogo: false),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                _currentProject?.name ?? widget.project.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+          ],
         ),
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppTheme.primaryColor, // Azul sólido ao invés de gradiente
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: AppTheme.primaryGradient,
-          ),
-        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.timeline),

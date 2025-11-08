@@ -126,43 +126,33 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   Widget _buildHeader() {
     return Column(
       children: [
+        // Logo do Metrô - apenas o logo, sem texto
         Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(
-            gradient: AppTheme.organicGradient,
-            shape: BoxShape.circle,
-            boxShadow: AppTheme.floatingShadow,
-            border: Border.all(
-              color: Colors.white.withOpacity(0.4),
-              width: 4,
-            ),
-          ),
-          child: const Icon(
-            Icons.construction,
-            size: 48,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppTheme.primaryColor.withOpacity(0.08),
-                AppTheme.secondaryColor.withOpacity(0.05),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            AppConstants.appName,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: AppTheme.textPrimaryColor,
-              letterSpacing: -0.8,
-            ),
+          constraints: const BoxConstraints(maxWidth: 250, maxHeight: 100),
+          child: Image.asset(
+            'assets/images/logos/metro_logo.png',
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              // Fallback caso a imagem não esteja disponível ainda
+              return Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  gradient: AppTheme.organicGradient,
+                  shape: BoxShape.circle,
+                  boxShadow: AppTheme.floatingShadow,
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.4),
+                    width: 4,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.train,
+                  size: 48,
+                  color: Colors.white,
+                ),
+              );
+            },
           ),
         ),
         const SizedBox(height: 12),
@@ -300,7 +290,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
               width: double.infinity,
               height: 56,
               decoration: BoxDecoration(
-                gradient: AppTheme.organicGradient,
+                color: AppTheme.primaryColor, // Azul sólido ao invés de gradiente
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: AppTheme.floatingShadow,
               ),

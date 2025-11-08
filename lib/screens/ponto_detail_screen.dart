@@ -15,6 +15,7 @@ import '../services/ai_comparison_service.dart';
 import '../utils/app_theme.dart';
 import '../widgets/safe_image.dart';
 import '../widgets/modern_card.dart';
+import '../widgets/metro_logo.dart';
 import '../widgets/skeleton_loader.dart';
 import 'report_screen.dart';
 import '../providers/auth_provider.dart';
@@ -137,7 +138,14 @@ class _PontoDetailScreenState extends State<PontoDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detalhes do Local'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MetroLogo(size: 28, useHorizontalLogo: false),
+            SizedBox(width: 10),
+            Text('Detalhes do Local'),
+          ],
+        ),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),

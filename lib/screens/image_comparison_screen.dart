@@ -436,20 +436,8 @@ class _ImageComparisonScreenState extends State<ImageComparisonScreen> {
             fontSize: 20,
           ),
         ),
-        backgroundColor: AppTheme.lightTheme.primaryColor,
+        backgroundColor: AppTheme.primaryColor, // Azul sólido ao invés de gradiente
         elevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppTheme.lightTheme.primaryColor,
-                AppTheme.lightTheme.primaryColor.withOpacity(0.8),
-              ],
-            ),
-          ),
-        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

@@ -1,6 +1,7 @@
 class AppConstants {
   // Textos da aplicação
-  static const String appName = 'Registro de Obras';
+  static const String appName = 'Metrô de São Paulo';
+  static const String companyName = 'Companhia do Metropolitano de São Paulo';
   static const String appDescription = 'Sistema para registro e acompanhamento de obras';
 
   // Textos da tela principal

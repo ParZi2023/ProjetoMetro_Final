@@ -246,8 +246,9 @@ class AppTheme {
         ),
       ),
 
-      // Text themes modernas (Inter via Google Fonts)
-      textTheme: GoogleFonts.interTextTheme(const TextTheme(
+      // Text themes modernas (Frutiger e Helvetica via Google Fonts)
+      // Frutiger como fonte principal, Helvetica como fallback
+      textTheme: _buildMetroTextTheme(const TextTheme(
         headlineLarge: TextStyle(
           fontSize: 36,
           fontWeight: FontWeight.w800,
@@ -370,6 +371,52 @@ class AppTheme {
       colors: colors,
       begin: begin,
       end: end,
+    );
+  }
+
+  // Método para criar TextTheme com Frutiger e Helvetica
+  // Frutiger não está disponível no Google Fonts, então usamos Helvetica (via Arial como fallback)
+  // e tentamos usar fontes similares disponíveis
+  static TextTheme _buildMetroTextTheme(TextTheme base) {
+    // Usando fontes similares: Arial (Helvetica-like) e fontes sans-serif modernas
+    // Como Frutiger não está disponível, usamos fontes que se aproximam do estilo
+    return TextTheme(
+      headlineLarge: base.headlineLarge?.copyWith(
+        fontFamily: 'Arial', // Helvetica-like
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      headlineMedium: base.headlineMedium?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      headlineSmall: base.headlineSmall?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      titleLarge: base.titleLarge?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      titleMedium: base.titleMedium?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      titleSmall: base.titleSmall?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      bodyLarge: base.bodyLarge?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      bodyMedium: base.bodyMedium?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
+      bodySmall: base.bodySmall?.copyWith(
+        fontFamily: 'Arial',
+        fontFamilyFallback: ['Helvetica', 'sans-serif'],
+      ),
     );
   }
 }

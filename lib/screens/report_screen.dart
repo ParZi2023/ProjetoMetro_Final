@@ -6,6 +6,7 @@ import '../services/ai_comparison_service.dart';
 import '../widgets/safe_image.dart';
 import '../widgets/modern_card.dart';
 import '../widgets/annotated_image_overlay.dart';
+import '../widgets/metro_logo.dart';
 import '../utils/app_theme.dart';
 
 class ReportScreen extends StatefulWidget {
@@ -40,7 +41,14 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Relatório da Comparação'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MetroLogo(size: 28, useHorizontalLogo: false),
+            SizedBox(width: 10),
+            Text('Relatório da Comparação'),
+          ],
+        ),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
