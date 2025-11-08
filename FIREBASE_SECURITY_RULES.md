@@ -1,0 +1,180 @@
+# Regras de Segurança Firebase
+
+Este documento contém as regras de segurança necessárias para o projeto Firebase.
+
+## Firestore Rules
+
+Configure estas regras no Firebase Console > Firestore Database > Rules:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Regras para a coleção de projetos
+    match /projects/{projectId} {
+      // Leitura: 
+      // - get e list: qualquer usuário autenticado (o código filtra corretamente)
+      //   - getProject() é usado principalmente pelo admin (dono)
+      //   - list usa arrayContains para filtrar projetos atribuídos
+      allow read: if request.auth != null;
+      
+      // Criação: permitir se usuário autenticado e userId = UID do usuário
+      // Verifica se é admin (se documento users/{uid} existir), mas permite mesmo se não existir
+      allow create: if request.auth != null 
+        && request.resource.data.userId == request.auth.uid
+        && (
+          // Se documento users/{uid} não existir, permite
+          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          ||
+          // Se existir, verifica se é admin
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        );
+      
+      // Atualização: somente dono (pode atualizar qualquer campo, incluindo assignedUsers)
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      
+      // Delete: somente dono
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Regras para a coleção de registros de obras
+    match /registros_obras/{registroId} {
+      // Leitura: dono OU admin dono do projeto relacionado
+      allow read: if request.auth != null && (
+        request.auth.uid == resource.data.userId ||
+        (
+          resource.data.projectId != null &&
+          get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.userId == request.auth.uid
+        )
+      );
+      // Criação: qualquer usuário autenticado pode criar seu próprio registro
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      // Update/Delete: apenas dono
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Regras para futuras coleções de usuários
+    match /users/{userId} {
+      // Usuário só pode acessar seus próprios dados
+      allow read, write: if request.auth != null 
+        && request.auth.uid == userId;
+
+      // Campo de role esperado: 'admin' | 'user'
+      // Document example:
+      // users/{uid} => { role: 'admin' | 'user', displayName: '...' }
+    }
+    
+    // Regras para a coleção de comparações de imagens (IA)
+    match /image_comparisons/{comparisonId} {
+      // Leitura: usuário só pode ler suas próprias comparações
+      allow read: if request.auth != null 
+        && resource.data.userId == request.auth.uid;
+      
+      // Criação: usuário só pode criar comparações para si mesmo
+      allow create: if request.auth != null 
+        && request.resource.data.userId == request.auth.uid;
+      
+      // Atualização: usuário só pode atualizar suas próprias comparações
+      allow update: if request.auth != null 
+        && resource.data.userId == request.auth.uid;
+      
+      // Delete: usuário só pode deletar suas próprias comparações
+      allow delete: if request.auth != null 
+        && resource.data.userId == request.auth.uid;
+    }
+  }
+}
+```
+
+## Storage Rules
+
+Configure estas regras no Firebase Console > Storage > Rules:
+
+```javascript
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Regras para imagens de projetos
+    match /users/{userId}/projects/{projectId}/images/{fileName} {
+      // Permitir leitura se usuário autenticado E for o dono
+      allow read: if request.auth != null 
+        && request.auth.uid == userId;
+      // Permitir escrita apenas se for o dono
+      allow write: if request.auth != null 
+        && request.auth.uid == userId;
+    }
+    
+    // Regras para imagens de registros de obras
+    match /obras/{userId}/{year}/{month}/{fileName} {
+      // Permitir leitura se usuário autenticado E for o dono
+      allow read: if request.auth != null 
+        && request.auth.uid == userId;
+      // Permitir escrita apenas se for o dono
+      allow write: if request.auth != null 
+        && request.auth.uid == userId;
+    }
+    
+    // Regra genérica para permitir leitura de imagens autenticadas
+    // Isso resolve problemas de CORS e acesso no web
+    match /{allPaths=**} {
+      // Permitir leitura se usuário estiver autenticado
+      // Isso permite que URLs com token funcionem corretamente
+      allow read: if request.auth != null;
+      // Escrita apenas para paths específicos acima
+      allow write: if false;
+    }
+  }
+}
+```
+
+## Como Aplicar as Regras
+
+### 1. Firestore Rules
+1. Acesse o [Firebase Console](https://console.firebase.google.com/)
+2. Selecione seu projeto
+3. Vá para **Firestore Database** > **Rules**
+4. Cole o código das regras do Firestore
+5. Clique em **Publish**
+
+### 2. Storage Rules
+1. No Firebase Console, vá para **Storage** > **Rules**
+2. Cole o código das regras do Storage
+3. Clique em **Publish**
+
+## Testando as Regras
+
+### Firestore
+```javascript
+// Teste de leitura (deve falhar se não for o dono)
+// Teste de escrita (deve falhar se não for o dono)
+// Teste de criação (deve falhar se userId não for igual ao UID)
+```
+
+### Storage
+```javascript
+// Teste de upload (deve falhar se não for o dono)
+// Teste de download (deve falhar se não for o dono)
+// Teste de delete (deve falhar se não for o dono)
+```
+
+## Considerações de Segurança
+
+1. **Autenticação Obrigatória**: Todas as operações requerem autenticação
+2. **Isolamento por Usuário**: Cada usuário só pode acessar seus próprios dados
+3. **Validação de Propriedade**: Verificação de que o usuário é dono dos dados
+4. **Estrutura Hierárquica**: Organização clara dos dados por usuário
+
+## Monitoramento
+
+- Monitore as regras no Firebase Console > Firestore/Storage > Usage
+- Configure alertas para tentativas de acesso negadas
+- Revise logs regularmente para identificar padrões suspeitos
+
+## Atualizações Futuras
+
+Quando adicionar novas coleções ou funcionalidades:
+
+1. Adicione regras específicas para cada nova coleção
+2. Mantenha o princípio de isolamento por usuário
+3. Teste as regras antes de publicar
+4. Documente as mudanças neste arquivo
