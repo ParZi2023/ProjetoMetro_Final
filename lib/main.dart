@@ -18,16 +18,13 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   if (kIsWeb) {
-    // Web: desativar persistência e ajustar cache para reduzir reconexões/erros 400
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: false,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
     
-    // Configurar Firebase Functions para web com região correta
     try {
       final functions = FirebaseFunctions.instanceFor(region: 'us-central1');
-      // Testar se a instância foi criada corretamente
       print('✅ Firebase Functions configurado para região: us-central1');
     } catch (e) {
       print('⚠️ Erro ao configurar Firebase Functions: $e');

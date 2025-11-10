@@ -26,7 +26,6 @@ class AIComparisonService {
         throw Exception('Usuário não autenticado');
       }
 
-      // Buscar os registros
       final baseRegistro = await RegistroObraService.getRegistro(baseRegistroId);
       final comparedRegistro = await RegistroObraService.getRegistro(comparedRegistroId);
 
@@ -34,12 +33,10 @@ class AIComparisonService {
         throw Exception('Registros não encontrados');
       }
 
-      // Verificar se são do mesmo ponto
       if (baseRegistro.pontoObra != comparedRegistro.pontoObra) {
         throw Exception('As imagens devem ser do mesmo ponto da obra');
       }
 
-      // Criar documento de comparação no Firestore (status: pending)
       final comparisonId = _firestore.collection(_collectionName).doc().id;
       final now = DateTime.now();
 
@@ -59,18 +56,11 @@ class AIComparisonService {
         updatedAt: now,
       );
 
-      // Salvar no Firestore (já associado ao projeto via projectId)
       await _firestore
           .collection(_collectionName)
           .doc(comparisonId)
           .set(comparison.toFirestore());
 
-      print('📝 Comparação criada no Firestore: $comparisonId');
-      print('   - Projeto: ${baseRegistro.projectId ?? "N/A"}');
-      print('   - Ponto: ${baseRegistro.pontoObra}');
-      print('   - Etapa: ${baseRegistro.etapaObra}');
-
-      // Chamar Cloud Function de forma assíncrona
       _processComparison(comparisonId, comparison);
 
       return comparisonId;
@@ -141,13 +131,11 @@ class AIComparisonService {
     {String? projectId, String? pontoId}
   ) async {
     try {
-      // Atualizar status para processing
       await _firestore.collection(_collectionName).doc(comparisonId).update({
         'status': ComparisonStatus.processing.key,
         'updatedAt': DateTime.now(),
       });
 
-      // Chamar Cloud Function
       final result = await CloudFunctionsService.compareImages(
         baseImageUrl: comparison.baseImageUrl,
         comparedImageUrl: comparison.comparedImageUrl,
@@ -157,7 +145,6 @@ class AIComparisonService {
         pontoId: pontoId,
       );
 
-      // Processar resultados
       final evolutionPercentage = (result['evolutionPercentage'] as num?)?.toDouble();
       final similarityScore = (result['similarityScore'] as num?)?.toDouble();
       final detectedChanges = (result['detectedChanges'] as List<dynamic>?)
@@ -166,8 +153,6 @@ class AIComparisonService {
           [];
       final Map<String, dynamic>? metadata =
           result['metadata'] != null ? Map<String, dynamic>.from(result['metadata'] as Map) : null;
-
-      // Atualizar documento com resultados
       await _firestore.collection(_collectionName).doc(comparisonId).update({
         'evolutionPercentage': evolutionPercentage,
         'similarityScore': similarityScore,
@@ -177,13 +162,8 @@ class AIComparisonService {
         'updatedAt': DateTime.now(),
       });
 
-      print('✅ Comparação concluída com sucesso!');
-      print('   - Evolução: ${evolutionPercentage}%');
-      print('   - Similaridade: ${similarityScore}');
-      print('   - Mudanças detectadas: ${detectedChanges.length}');
     } catch (e) {
       print('Erro ao processar comparação: $e');
-      // Atualizar status para error
       await _firestore.collection(_collectionName).doc(comparisonId).update({
         'status': ComparisonStatus.error.key,
         'errorMessage': e.toString(),
@@ -206,10 +186,7 @@ class AIComparisonService {
     }
   }
 
-  /// Stream de comparações de um usuário
   static Stream<List<ImageComparison>> getComparisonsStream(String userId) {
-    // Buscar todas as comparações do usuário e ordenar no código
-    // Isso evita precisar de índice composto
     return _firestore
         .collection(_collectionName)
         .where('userId', isEqualTo: userId)
@@ -219,21 +196,17 @@ class AIComparisonService {
           .map((doc) => ImageComparison.fromFirestore(doc.data(), doc.id))
           .toList();
       
-      // Ordenar por timestamp
       comparisons.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       
       return comparisons;
     });
   }
 
-  /// Obtém comparações de um ponto específico
   static Future<List<ImageComparison>> getComparisonsByPonto(
     String userId,
     String pontoObra,
   ) async {
     try {
-      // Buscar todas as comparações do usuário e filtrar por ponto no código
-      // Isso evita precisar de índice composto
       final snapshot = await _firestore
           .collection(_collectionName)
           .where('userId', isEqualTo: userId)
@@ -244,7 +217,6 @@ class AIComparisonService {
           .where((comparison) => comparison.pontoObra == pontoObra)
           .toList();
       
-      // Ordenar por timestamp
       comparisons.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
       return comparisons;
@@ -254,14 +226,11 @@ class AIComparisonService {
     }
   }
 
-  /// Obtém comparações de um projeto
   static Future<List<ImageComparison>> getComparisonsByProject(
     String userId,
     String projectId,
   ) async {
     try {
-      // Buscar todas as comparações do usuário e filtrar por projeto no código
-      // Isso evita precisar de índice composto
       final snapshot = await _firestore
           .collection(_collectionName)
           .where('userId', isEqualTo: userId)
@@ -272,7 +241,6 @@ class AIComparisonService {
           .where((comparison) => comparison.projectId == projectId)
           .toList();
       
-      // Ordenar por timestamp
       comparisons.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
       return comparisons;
